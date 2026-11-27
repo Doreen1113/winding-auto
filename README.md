@@ -20,11 +20,14 @@ collections in the exact JSON format `fit_spiral.py` and VC3D read, with a confi
 | **Also included** | Automatic same/relative winding constraints from the surface prediction (97.5 % / 98.6 % local agreement with held-out human pairs) |
 | **Evidence** | [RESULTS.md](RESULTS.md) section 4.3, frozen protocols in `experiments/fitter_schedule/`, negative results in section 4.8 |
 
-![Official schedule vs. the fix on seven bands](docs/figures/fit_schedule.png)
-*Panel A: in the official schedule, human chains lower the fit on three bands. Panel B: the frozen fix
-against the official human fit, positive on all seven bands. Panels C-D: the fixed human fit against
-no constraints, and the DT change without any constraints (mixed). \* marks the bands used to choose
-the setting.*
+![Official settings vs. the fix on seven bands](docs/figures/fix_overview.png)
+
+Each row is one 1000-slice band of Paris 4:
+- Orange: human chains with the official settings. On three bands it falls left of the gray circle
+  (no constraints), meaning the annotations made the fit worse.
+- Blue: the same human chains with the fix. It moves right on every band.
+
+Per-seed details are in [RESULTS.md](RESULTS.md) section 4.3.
 
 Results on PHerc. Paris 4 are in [RESULTS.md](RESULTS.md). The study used the official
 `fit_spiral.py` 30,000-step schedule and inputs on seven 1000-slice bands, 4 seeds per arm, scored on
