@@ -9,6 +9,23 @@ them by hand is slow. This tool turns the published surface prediction of a scro
 OME-Zarr) plus its `umbilicus.json` into a dense relative winding field, and exports point
 collections in the exact JSON format `fit_spiral.py` and VC3D read, with a confidence per constraint.
 
+## Reviewer summary
+
+| | |
+|---|---|
+| **Data** | PHerc. Paris 4, 2.4 um rescan; official `spiral_datasets/PHercParis4` fit inputs; seven 1000-slice bands |
+| **Problem found** | In the official 30,000-step `fit_spiral.py` schedule, human winding chains lower the fit on 3 of 7 bands (-3.8 to -8.7 points of held-out human points satisfied) |
+| **Fix** | DT losses from step 15,000 instead of 25,000 + human chains reduced to patch-attached points. No code change; frozen on 3 bands, confirmed on 4 |
+| **Before / after** | Better than the official human fit on 7 of 7 bands, mean +4.9 points (25 of 28 seed pairs positive, one tie); about 5 % more run time |
+| **Also included** | Automatic same/relative winding constraints from the surface prediction (97.5 % / 98.6 % local agreement with held-out human pairs) |
+| **Evidence** | [RESULTS.md](RESULTS.md) section 4.3, frozen protocols in `experiments/fitter_schedule/`, negative results in section 4.8 |
+
+![Official schedule vs. the fix on seven bands](docs/figures/fit_schedule.png)
+*Panel A: in the official schedule, human chains lower the fit on three bands. Panel B: the frozen fix
+against the official human fit, positive on all seven bands. Panels C-D: the fixed human fit against
+no constraints, and the DT change without any constraints (mixed). \* marks the bands used to choose
+the setting.*
+
 Results on PHerc. Paris 4 are in [RESULTS.md](RESULTS.md). The study used the official
 `fit_spiral.py` 30,000-step schedule and inputs on seven 1000-slice bands, 4 seeds per arm, scored on
 held-out human annotations. In short:
