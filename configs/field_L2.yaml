@@ -1,0 +1,37 @@
+# level-2 (9.6 um, fit frame) variant of field_default.yaml: spatial parameters doubled
+min_spacing: 3.0
+max_spacing: 80.0
+cos_smooth: 1.0
+density_sigma: 16.0
+density_min: 0.03
+core_radius: 40.0
+residue_radius: 3
+z_weight: 0.5
+z_max_jump: 2.0
+levels: 6
+iters_fine: 400
+iters_coarse: 1500
+phase_source: surface
+max_sheet_thickness: 8.0
+st_sigma_grad: 1.5
+st_sigma_tensor: 20.0
+normals: auto
+prior_weight: 0.02
+spacing_sigma: 30.0
+orient_sigma: 40.0
+orient_iters: 3
+robust_iters: 2
+robust_delta: 0.15
+flip_sigma: 12.0
+iters_refine: 300
+rays_per_slice: 36
+ray_tier_radii:
+- 800.0
+- 1600.0
+- 2400.0
+relative_slice_every: 8
+same_slice_every: 8
+min_confidence: 0.3
+export_min_confidence: 0.3
+same_point_spacing: 20.0
+vertical_seeds: 300

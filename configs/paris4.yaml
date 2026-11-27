@@ -1,0 +1,33 @@
+# PHerc. Paris 4 (Scroll 1), 2.4 um 78 keV rescan.  All frames are pyramid levels of this volume.
+# The spiral fitter, the umbilicus and the human winding annotations live at `fit_level` (9.6 um).
+scroll:
+  name: PHercParis4
+  volume_url: s3://vesuvius-challenge-open-data/PHercParis4/volumes/20260411134726-2.400um-0.2m-78keV-masked.zarr
+  voxel_size_um_level0: 2.4
+  fit_level: 2
+  # surface prediction (binary sheet mask); its level 0 is already the fit frame (9.6 um)
+  surface_url: s3://vesuvius-challenge-open-data/PHercParis4/representations/predictions/surfaces/20260411134726-surface-20260413222639-surface-m7-L2-th0.2.zarr
+  surface_level0_is_fit_level: true
+  # Lasagna predictions (manifest-style groups: store path + scaledown relative to the fit frame)
+  lasagna_root: s3://vesuvius-challenge-open-data/PHercParis4/representations/predictions/lasagna/20260411134726-lasagna-20260419180421-L2
+  lasagna_prefix: PHercParis4-20260411134726-las-sd2-5b17ff6c
+  lasagna_groups: {nx: 4, ny: 4, cos: 3, grad_mag: 4}
+  umbilicus: data/spiral_PHercParis4/umbilicus.json
+  spiral_outward_sense: CW     # catalog convention (z_direction_is_top_to_bottom == left_handed_coordinates -> CW)
+  # sign of d(winding)/d(theta) in this tool's frame (theta = atan2(y - y_umb, x - x_umb), y down):
+  # CW -> +1, ACW -> -1 (calibrated on PHerc. Paris 4). null -> estimate from the data (less reliable).
+  spiral_outward_sense_sign: null
+
+annotations:   # human point collections in the fit frame, used only for evaluation
+  same_windings: data/spiral_PHercParis4/same_windings.json
+  relative_windings: data/spiral_PHercParis4/relative_windings.json
+  abs_winding: data/spiral_PHercParis4/abs_winding.json
+
+work_level: 3              # pyramid level the dense field is solved at (19.2 um)
+cache_dir: cache
+band:
+  z_begin: 10000           # fit-frame voxels, half-open
+  z_end: 11000
+  xy_bbox: [1280, 7744, 832, 7616]   # fit-frame [y0, y1, x0, x1] (outer-shell bbox); null -> umbilicus +- radius
+  radius: 3400             # fit-frame voxels around the umbilicus when xy_bbox is null
+seed: 0

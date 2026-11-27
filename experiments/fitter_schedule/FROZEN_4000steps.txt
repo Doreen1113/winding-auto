@@ -1,0 +1,46 @@
+FROZEN 2026-11-26 14:50 CST (sprint 3, before any confirmation-band fit with these settings was run)
+
+Selected on z9000 and z7000 only (4 seeds each; all screening numbers in our lab notes).
+
+== Fix "att_dt1000" (primary; the only one that decides pass/fail)
+1. Fitter config (FIT_EXTRA on top of the sprint-2 protocol; official villa 1db9cd9 code unchanged):
+   {"sample_count_unattached_pcls_per_step": 512, "loss_start_patch_dt": 1000, "loss_start_track_dt": 1000}
+   (loss_start_unattached_pcl_dt stays None = follows loss_start_patch_dt; everything else default; 4000 steps,
+    input_use_tracks true, z range = band, seeds 1-4.)
+2. Human PCL input ("att"): keep only the human train points that fit_spiral itself attaches to a verified patch
+   (pcl_link_distance_tolerance 2.5, its own link_points_to_patches, dumped with
+   winding-auto/experiments/merge_dump_attach.py on the band's dataset_human_half), drop collections with < 2 attached
+   points; done by sprint3_phase/scripts/attached_only.py -> sprint3_phase/z<band>/human_att/.
+   Effect: no human collection becomes an unattached strip; human chains act only through the cross-patch
+   rel_winding loss. Automatic noxp constraints (drawn_control_points.json) are passed unchanged.
+   Dumps: z7000/z9000/z12000 = sprint2_bands/diag_z9000/attach_human_half_z*.json (z12000 re-dumped identically in
+   sprint3_phase/attach/), z8000/z10000/z15000 = sprint3_phase/attach/attach_human_half_z*.json.
+3. Fits run with sprint3_phase/scripts/slurm_sweep_local.sh (= slurm_sweep_batch.sh + official_fit_one.sh, checkpoint on
+   node-local disk because /work quota is full); scoring unchanged (eval_checkpoint_pcls.py on split/test, band z range).
+
+Arms per confirmation band (z8000 = merge_fits_patches/ho8000 data, z10000 = merge_fits_patches/dev10000 data,
+z12000, z15000 = sprint2_bands data), seeds 1-4:
+   none_dt1000       dataset_none                         + config
+   hh_att_dt1000     human_att                            + config      <- "fixed human_half"
+   hhan_att_dt1000   human_att + auto noxp                + config      (combination check)
+   hh_dt1000         full human_half (no att)             + config      (diagnostic: is att needed?)
+
+Pass criteria (pre-registered; mean over the 4 paired seeds, satisfied held-out human test points %):
+   P1  hh_att_dt1000 - none_dt1000 >= 0   on z7000, z9000, z12000
+   P2  hh_att_dt1000 - none_dt1000 >= -2  on z8000, z10000
+   Also reported, not part of pass/fail:
+   S1  hh_att_dt1000 vs the sprint-2 default none and default human_half (old config, same seeds)
+   S2  hhan_att_dt1000 vs hh_att_dt1000 (does auto noxp still add on top?), and vs sprint-2 human_half_auto_noxp
+   S3  z15000 (relative only) same comparisons
+
+Screening evidence for the choice (vs same-config none, paired, 4 seeds):
+   att_dt1000: z9000 +7.4 (4/0), z7000 +9.5 (4/0)
+   att_dt2000: z9000 +2.4 (4/0), z7000 +1.1 (2/2)      <- not selected (smaller, mixed margin)
+   dt2000 only (full human input): z9000 -2.6 (0/4)    <- fails
+   att only (default DT 25000): z9000 +31.5, z7000 -20.4 <- fails
+   Known trade-off seen in screening: with dt1000, adding auto noxp on top of hh_att LOSES 2.9 (z9000, 0/4) and
+   3.9 (z7000, 0/4); with dt2000 it was -0.7 (1/3) and +4.2 (4/0).
+
+== Secondary (declared now, exploratory, does not change the verdict): "att_dt2000"
+   same as above with loss_start_patch_dt = loss_start_track_dt = 2000; arms none_dt2000, hh_att_dt2000, hhan_att_dt2000
+   on the same four bands, seeds 1-4, to report the auto-noxp trade-off.

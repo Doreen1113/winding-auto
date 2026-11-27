@@ -1,0 +1,148 @@
+diff -ru spiral-fitting.orig/config.py spiral-fitting/config.py
+--- spiral-fitting.orig/config.py	2026-10-18 22:05:37.840435404 +0800
++++ spiral-fitting/config.py	2026-11-26 19:59:28.975630134 +0800
+@@ -31,6 +31,7 @@
+     "track_max_tortuosity": "number",
+     "loss_start_track_dt": "integer",
+     "loss_start_unattached_pcl_dt": "integer",
++    "loss_unattached_pcl_radius_margin": "number",
+     "patch_uuid_filter_regex": "string",
+ }
+ 
+@@ -611,6 +612,20 @@
+         # First iteration after which the unattached-PCL (fiber strip) DT snap
+         # acts. None follows loss_start_patch_dt, the historical coupling.
+         self.loss_start_unattached_pcl_dt = None
++        # Point-collection (rel_winding, abs_winding, unattached_pcl_radius)
++        # schedule: the three PCL loss weights are multiplied by 0 before
++        # loss_start_pcl and ramp linearly to 1 over loss_ramp_pcl_steps
++        # iterations after it. 0 / 0 = always on (historical behaviour).
++        self.loss_start_pcl = 0
++        self.loss_ramp_pcl_steps = 0
++        # Hinge margins, in windings, below which the PCL losses do not act.
++        # rel_winding: |shifted2 - shifted1 - dw*dr| <= margin*dr costs nothing;
++        # unattached strip radius: deviation from the strip mean <= margin*dr
++        # (None = patch_radius_loss_margin, the historical value). A margin
++        # < 0.5 keeps the integer winding-count information of a chain but
++        # stops it from tuning the sub-winding phase. 0 = historical L1.
++        self.loss_rel_winding_margin = 0.0
++        self.loss_unattached_pcl_radius_margin = None
+         self.dt_target_mode = "strip_median"
+         self.dt_target_floating_threshold = 0.25
+         # Backward-compatible alias. FitContext phase-locks whole-object DT
+diff -ru spiral-fitting.orig/fit_spiral.py spiral-fitting/fit_spiral.py
+--- spiral-fitting.orig/fit_spiral.py	2026-10-18 22:05:37.888435024 +0800
++++ spiral-fitting/fit_spiral.py	2026-11-26 19:59:28.986629901 +0800
+@@ -1170,6 +1170,17 @@
+     }
+ 
+ 
++def get_pcl_loss_scale(cfg, iteration):
++    """Multiplier of the point-collection losses at this iteration (0..1)."""
++    start = int(cfg.get('loss_start_pcl', 0) or 0)
++    ramp = int(cfg.get('loss_ramp_pcl_steps', 0) or 0)
++    if iteration < start:
++        return 0.0
++    if ramp <= 0:
++        return 1.0
++    return min(1.0, (iteration - start + 1) / ramp)
++
++
+ def get_unattached_pcl_dt_start(cfg):
+     """The unattached-PCL DT start: its own key, else the verified-patch start."""
+     start = cfg['loss_start_unattached_pcl_dt']
+@@ -5081,9 +5092,11 @@
+                 ) * self.config['loss_weight_sym_dirichlet'],
+             })
+ 
+-        if self.config['loss_weight_rel_winding'] > 0 and self.cross_patch_pcls:
++        pcl_scale = get_pcl_loss_scale(self.config, iteration)
++        log_metrics['pcl_loss_scale'] = pcl_scale
++        if self.config['loss_weight_rel_winding'] > 0 and self.cross_patch_pcls and pcl_scale > 0:
+             backward_family({
+-                'rel_winding': get_patch_rel_winding_loss(
++                'rel_winding': pcl_scale * get_patch_rel_winding_loss(
+                     self.slice_to_spiral_transform,
+                     self.dr_per_winding,
+                     self.verified_patches,
+@@ -5095,9 +5108,9 @@
+                 ) * self.config['loss_weight_rel_winding'],
+             })
+ 
+-        if self.config['loss_weight_abs_winding'] > 0 and self.cross_patch_pcls:
++        if self.config['loss_weight_abs_winding'] > 0 and self.cross_patch_pcls and pcl_scale > 0:
+             backward_family({
+-                'abs_winding': get_patch_abs_winding_loss(
++                'abs_winding': pcl_scale * get_patch_abs_winding_loss(
+                     self.slice_to_spiral_transform,
+                     self.dr_per_winding,
+                     self.verified_patches,
+@@ -5221,7 +5234,7 @@
+                 cfg=self.config,
+             )
+             backward_family({
+-                'unattached_pcl_radius': unattached_loss_values[0] * self.config['loss_weight_unattached_pcl_radius'],
++                'unattached_pcl_radius': pcl_scale * unattached_loss_values[0] * self.config['loss_weight_unattached_pcl_radius'],
+                 'unattached_pcl_dt': unattached_loss_values[1] * self.config['loss_weight_unattached_pcl_dt'],
+             })
+             del unattached_loss_values
+diff -ru spiral-fitting.orig/losses.py spiral-fitting/losses.py
+--- spiral-fitting.orig/losses.py	2026-10-18 22:05:37.904434585 +0800
++++ spiral-fitting/losses.py	2026-11-26 19:59:28.996629705 +0800
+@@ -254,6 +254,25 @@
+ 
+ 
+ 
++def _masked_all_pairs_hinge(p1, p2, mask1, mask2, expected_diff, margin,
++                            chunk_rows=8):
++    """Mean ``relu(abs(p2 - p1 - expected_diff) - margin)`` over valid pairs.
++
++    Explicit pairwise form (rows are few, P is the per-patch sample cap), in
++    row chunks to bound memory. With margin = 0 this equals
++    _masked_all_pairs_l1.
++    """
++    total = p1.new_zeros(())
++    for lo in range(0, p1.shape[0], chunk_rows):
++        hi = min(p1.shape[0], lo + chunk_rows)
++        diff = (p2[lo:hi, None, :] - p1[lo:hi, :, None]
++                - expected_diff[lo:hi, None, None])
++        pair_mask = mask1[lo:hi, :, None] & mask2[lo:hi, None, :]
++        total = total + (F.relu(diff.abs() - margin) * pair_mask).sum()
++    num_valid_pairs = (mask1.sum(dim=-1) * mask2.sum(dim=-1)).sum()
++    return total / num_valid_pairs.clamp(min=1)
++
++
+ @dataclass(slots=True)
+ class SampledWalk:
+     """One topology-node walk and the sparse picks drawn from it."""
+@@ -832,8 +851,14 @@
+     expected -= _pcl_chain_seam_adjustments(
+         crossing_map, dr_per_winding,
+         [row['chain_nodes'] for row in rows])
+-    loss = _masked_all_pairs_l1(
+-        shifted[:, 0], shifted[:, 1], mask[:, 0], mask[:, 1], expected)
++    margin = float(cfg.get('loss_rel_winding_margin', 0.0) or 0.0)
++    if margin > 0:
++        loss = _masked_all_pairs_hinge(
++            shifted[:, 0], shifted[:, 1], mask[:, 0], mask[:, 1], expected,
++            margin * dr_per_winding.detach())
++    else:
++        loss = _masked_all_pairs_l1(
++            shifted[:, 0], shifted[:, 1], mask[:, 0], mask[:, 1], expected)
+     if diagnostics_enabled():
+         residual = torch.stack([
+             _masked_all_pairs_l1(
+@@ -1399,7 +1424,10 @@
+     # offset (a positive offset sits the fiber outside its winding).
+     normalised_radii = shifted_radii - winding_t * dr_per_winding - offset_t
+ 
+-    radius_hinge_margin = dr_per_winding.detach() * cfg['patch_radius_loss_margin']
++    strip_margin = cfg.get('loss_unattached_pcl_radius_margin')
++    if strip_margin is None:
++        strip_margin = cfg['patch_radius_loss_margin']
++    radius_hinge_margin = dr_per_winding.detach() * strip_margin
+     dt_hinge_margin = dr_per_winding.detach() * cfg['patch_dt_loss_margin']
+ 
+     radius_counts = sample_mask.sum(dim=-1, keepdim=True).clamp(min=1)
+Only in spiral-fitting: __pycache__
+Only in spiral-fitting: .venv

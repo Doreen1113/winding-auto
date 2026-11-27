@@ -1,0 +1,33 @@
+FROZEN_heldout 2026-11-26 18:20 CST (written before the held-out band was prepared or fitted)
+
+Held-out band: z14000-15000 (half-open [14000, 15000)). It was never used in sprints 1-3: no fit, no split, no
+selection decision. Chosen among our candidate bands by human point count, which was the only thing
+looked at (split_human_pcls.py, seed 0, points inside the band):
+  z14000: train same 3 coll / 143 pts, relative 8 / 74; test same 3 / 81, relative 9 / 67  (148 test points)  <- chosen
+  z13000: test same 2 / 48, relative 8 / 48 (96);  z6000: test same 7 / 161, relative 1 / 3 (relative almost absent)
+Caveat stated in advance: chains can cross band edges, so some z14000 collections may also appear in the z15000 or
+z13000 splits. The z14000 split is drawn independently (seed 0), and any overlap with collections used before will be
+counted and reported.
+
+Preparation (same rules as sprint 2/3; outputs in sprint3_phase/z14000/):
+  split = experiments/split_human_pcls.py --z-range 14000 15000 --seed 0
+  patches = vp_meta bbox z overlaps the band (scripts/patch_list.py; reproduces the sprint-2 z15000 list exactly)
+  auto = winding-auto cache/solve (--z-stride 8 --z-offset 3)/export, configs/paris4.yaml unchanged
+  noxp = merge_dump_attach.py on dataset_auto + merge_patch_vote.py --mode noxp
+  att = attached_only.py on the fitter's dump of dataset_human_half; attsame = att for same_windings only,
+        relative_windings left complete
+
+Arms (full official schedule: 30000 steps, DT at 25000; protocol as in FROZEN_full.txt: input_use_tracks true,
+sample_count_unattached_pcls_per_step 512), seeds s1-s4:
+  none_full, hh_full, hh_att_full, hh_attsame_full, hhan_noxp_full
+
+Criteria (mean of the 4 paired seeds; per-seed signs reported as well):
+  H1  hh_att_full - hh_full  >= 0          (the sprint-3 input fix helps human_half at the official schedule)
+  H2  hh_att_full - none_full >= 0         (with the fix, human chains do not hurt relative to no chains)
+  H3  [post-hoc hypothesis, proposed after seeing the six-band full-schedule results]
+      hh_attsame_full - hh_full >= 0 and hh_attsame_full >= hh_att_full
+Reported, not part of pass/fail: hh_full - none_full, hhan_noxp_full - hh_full, hh_attsame_full - none_full.
+One band with 4 seeds is weak evidence by itself; the verdict will be stated together with the six-band results.
+
+Overlap check (added 2026-11-27): 0 of the z14000 human collections appear in the human splits of the other
+six bands (matched by source file and collection name).

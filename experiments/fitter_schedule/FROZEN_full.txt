@@ -1,0 +1,40 @@
+FROZEN_full 2026-11-26 (written before any full-schedule fit was submitted)
+
+Question: does the sprint-3 fix (att input, DT from step 1000) still hold under the OFFICIAL full schedule, where DT
+starts late? Or are "none rises a lot" and "human chains hurt" artefacts of the 4000-step proxy, which never starts DT?
+
+== Official defaults (checked in villa 1db9cd9; official code not modified)
+- spiral-fitting/config.py: optimizer_num_training_steps = 30000, loss_start_patch_dt = 25000,
+  loss_start_track_dt = 25000, loss_start_unattached_pcl_dt = None (follows patch -> 25000); configs/default_config.json = {}.
+- scrollprize.org/docs/38_tutorial_spiral.md: `python fit_spiral.py --dataset ...` "runs 30,000 optimization steps";
+  tracks are off by default and switched on with input_use_tracks.
+  -> full schedule = 30000 steps, DT from step 25000 (patch, track, unattached strips).
+
+== Protocol (identical to the 4000-step runs except for the step count)
+FIT_EXTRA base for every arm: {"optimizer_num_training_steps": 30000 (via the steps argument), "input_use_tracks": true,
+ "sample_count_unattached_pcls_per_step": 512}   (the last two are the sprint-2/3 protocol, kept for comparability)
+z range = band, seeds s1 and s2, scoring = eval_checkpoint_pcls.py on the band's held-out human test half.
+Checkpoints on node-local disk (sprint3_phase/scripts/fit_local.sh, S3_SMALL=1: only eval json/txt, log,
+satisfaction_metrics_fitted.json, non_liftable_patches.txt, ckinfo.json are kept on /work).
+Bands: z7000, z9000 (sprint2_bands data), z8000 (merge_fits_patches/ho8000 data), z10000 (merge_fits_patches/dev10000),
+z12000, z15000 (sprint2_bands).
+
+Arms (dataset -> config):
+  none_full            dataset_none                    official schedule (DT at 25000)
+  hh_full              human_half (full train half)    official schedule
+  hh_att_full          human_att (attached-only)       official schedule
+  hhan_noxp_full       human_half + auto noxp          official schedule
+  none_dt1000_full     dataset_none                    loss_start_patch_dt = loss_start_track_dt = 1000
+  hh_att_dt1000_full   human_att                       loss_start_patch_dt = loss_start_track_dt = 1000
+(att inputs are exactly the sprint-3 ones: sprint3_phase/z<band>/human_att/, unchanged.)
+
+Pass criteria (pre-registered; per band = mean of the 2 paired seeds; "majority" = at least 4 of the 6 bands):
+  F1  hh_att_dt1000_full >= hh_full   on a majority of bands
+  F2  hh_att_full        >= hh_full   on a majority of bands
+  F3  hh_att_dt1000_full >= none_full on a majority of bands
+  F4  hh_att_full        >= none_full on a majority of bands
+Reported, not part of pass/fail: hh_full - none_full (does the human-chain damage exist at the full schedule?),
+hhan_noxp_full - hh_full, none_dt1000_full - none_full, and the same differences at 4000 steps.
+Early stop rule (set by us): if the first bands (z9000, z7000) show hh_full >= none_full at the full
+schedule (problem absent), report immediately.
+Caveat stated in advance: 2 seeds per band, so per-band signs are weak evidence; the band count is the main evidence.

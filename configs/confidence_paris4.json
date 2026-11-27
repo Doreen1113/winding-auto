@@ -1,0 +1,22 @@
+{
+ "relative": {
+  "features": [
+   "misfit"
+  ],
+  "log_features": [],
+  "mean": [
+   0.009354492330886609
+  ],
+  "std": [
+   0.00632960936914203
+  ],
+  "coef": [
+   -0.49765390720789104
+  ],
+  "intercept": 2.562921220195523,
+  "agree_threshold": 0.5,
+  "dev_band": "runs/band10000",
+  "grouped_cv_auc": 0.535472972972973
+ },
+ "_note": "Only relative-winding pairs have a calibrated confidence (single feature: local least-squares misfit; AUC 0.77 on the development band z 10000-11000, 0.85 on the held-out band z 8000-9000). No feature predicted same-winding pair errors on held-out data, so same-winding constraints get confidence 1.0 and are controlled by their length instead."
+}

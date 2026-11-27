@@ -1,0 +1,25 @@
+Frozen 2026-11-26 23:01:43 by us, after the z7000/z9000/z15000 screen (s1-s2) and before any confirmation fit.
+Selection rule (sprint3_phase.md line 244): all three screening bands >= hh_full - 2; >= none_full and >= hh_att_full on at least 2/3;
+rank by mean(min(fix - none_full, fix - hh_full)).
+Passing: hhatt_dt20k (score +1.3), hhatt_dt15k (+0.7). Failing: hhatt_dt10k, hh_dt10k/15k/20k, hh_pcl20k/25k, hh_marg3, hhatt_marg3, hh_40k.
+Frozen fixes (config only, no fitter code change; att = human chains reduced to the points the fitter attaches to patches):
+  F20 = hhatt_dt20k : att input + loss_start_patch_dt = loss_start_track_dt = 20000 (official 25000), 30000 steps
+  F15 = hhatt_dt15k : att input + loss_start_patch_dt = loss_start_track_dt = 15000
+Confirmation: z8000, z10000, z12000, z14000 (z14000 never used for selection), seeds s1-s4, against existing hh_full / none_full / hh_att_full (4 seeds each).
+Control (reported only): none_dt20k s1-s2 on the four bands.
+Pass criteria for each fix on the four confirmation bands:
+  C1 fix - hh_full >= 0 on >= 3/4 bands and no band below -2
+  C2 fix - none_full >= 0 on >= 3/4 bands
+  C3 fix - hh_att_full >= 0 on >= 3/4 bands
+
+2026-11-27 00:23:18 RESULT: F15 (hhatt_dt15k) passes C1 4/4 (min +1.6), C2 4/4, C3 3/4. F20 fails C3 (2/4).
+Follow-up controls added after seeing the result (reported only, not part of the criteria):
+  none_dt15k s1-s4 and hh_dt15k (no att) s1-s2 on z8000/10000/12000/14000.
+2026-11-27 01:39:14 fill: hh_dt15k and none_dt15k completed to s1-s4 on all 7 bands (control reading, post hoc)
+2026-11-27 09:52:37 fill: hhatt_dt15k s3-s4 on the screening bands z7000/9000/15000 (to complete the frozen arm)
+
+Selection rule as written in our lab notes before the screen (task files fix_tasks/o0-o6, f0-f2 created
+2026-11-26 20:00:49; translated from the notes): "Screen on z7000, z9000, z15000 x s1-s2, rule fixed before
+looking at the data. Rule: >= hh_full - 2 on all three bands; >= none_full and >= hh_att_full on at least 2/3
+each; rank the passing arms by mean(min(fix - none_full, fix - hh_full)) and write the top 1-2 into
+FROZEN_fix.txt."

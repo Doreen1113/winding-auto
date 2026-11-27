@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+cache/
+runs/
+out/
+*.npy
+*.zarr/
+logs/
+/data
+/cache
+/fits
